@@ -1,0 +1,54 @@
+# Puts this field app live on the AR server as a web app (https://ops.arenergyservices.in/field/fan/)
+# whenever main changes, the same as `bash deploy/field-web.sh fan` from ares-ops. The server installs
+# it with /usr/local/sbin/ares-ci-run field fan (ares-ops deploy/ci); the "field" key can do nothing else.
+#
+# Repository secrets (Settings > Secrets and variables > Actions), the same as in ares-ops:
+#   AR_DEPLOY_KEY     private half of the CI "field" deploy key for user ares-ci
+#   AR_KNOWN_HOSTS    the server's host key line: ssh-keyscan -t ed25519 130.210.60.79
+# Without them the run only builds the app and says the secrets are missing.
+name: Deploy web app
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      fan: fan
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Build the web app
+        run: node scripts/web-build.mjs --base "field/$fan"
+      - name: Send it to the AR server
+        env:
+          AR_DEPLOY_KEY: ${{ secrets.AR_DEPLOY_KEY }}
+          AR_KNOWN_HOSTS: ${{ secrets.AR_KNOWN_HOSTS }}
+          AR_HOST: ${{ vars.AR_HOST || '130.210.60.79' }}
+        run: |
+          if [ -z "$AR_DEPLOY_KEY" ] || [ -z "$AR_KNOWN_HOSTS" ]; then
+            echo "::warning::Built, not deployed: add the AR_DEPLOY_KEY and AR_KNOWN_HOSTS secrets (see the top of this file)."
+            exit 0
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AR_DEPLOY_KEY" > ~/.ssh/ar_deploy && chmod 600 ~/.ssh/ar_deploy
+          printf '%s\n' "$AR_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          tar -czf app.tgz -C out .
+          ssh -i ~/.ssh/ar_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "ares-ci@$AR_HOST" \
+            "sudo -n /usr/local/sbin/ares-ci-run field $fan" < app.tgz
+          echo "Live: https://ops.arenergyservices.in/field/$fan/"

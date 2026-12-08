@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Only app code holds class names — docs, scripts and data files can contain
+   bracketed text that Tailwind would turn into invalid CSS. */
+@source not "../**/*.md";
+@source not "../scripts";
+@source not "../lib/pq-mappings";
+@source not "../prisma";
+
+/* AR Energy Services look (the same in every AR app and the ARES Console): warm grey page, white
+   rounded cards, navy pill actions, deep navy feature cards. */
+:root {
+  color-scheme: light;
+  --background: #f4f2ee;
+  --foreground: #000000;
+  --card: #ffffff;
+  --border: rgba(0, 0, 0, 0.08);
+  --muted: rgba(0, 0, 0, 0.6);
+  --violet: #0f2a1a;
+  --accent: #0b4a22;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-violet-brand: var(--violet);
+  --font-sans: var(--font-inter);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), "TT Norms Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: rgba(43, 38, 68, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Sign-in: a short shake on a wrong password (not for people who ask for less motion). */
+@keyframes ares-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: no-preference) { .ares-shake { animation: ares-shake .38s ease; } }
